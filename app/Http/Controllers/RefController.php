@@ -105,10 +105,18 @@ class RefController extends Controller
                 ->where('is_active', 1)
                 ->pluck('mata_kuliah_id');
 
-            $data = MataKuliah::with('prodi:id,kode,singkatan,nama')
+            $query = MataKuliah::with('prodi:id,kode,singkatan,nama')
                 ->whereIn('id', $mkIds)
                 ->where('prodi_id', $request->prodi_id)
-                ->where('is_active', 1)
+                ->where('is_active', 1);
+
+            if ($request->filled('semester')) {
+                $query->where('semester', (int) $request->input('semester'));
+            }
+
+            $data = $query->orderByRaw('CASE WHEN semester IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('semester')
+                ->orderBy('kode_mk')
                 ->get(['id', 'prodi_id', 'kode_mk', 'nama_mk', 'sks', 'semester']);
 
             return response()->json([
@@ -121,6 +129,9 @@ class RefController extends Controller
         $query = MataKuliah::with('prodi:id,kode,singkatan,nama')->where('is_active', 1);
         if ($request->filled('prodi_id')) {
             $query->where('prodi_id', (int) $request->input('prodi_id'));
+        }
+        if ($request->filled('semester')) {
+            $query->where('semester', (int) $request->input('semester'));
         }
 
         return response()->json([
@@ -155,6 +166,7 @@ class RefController extends Controller
                     'kode_mk' => $mk->kode_mk,
                     'nama_mk' => $mk->nama_mk,
                     'sks' => $mk->sks,
+                    'semester' => $mk->semester,
                     'prodi_id' => $mk->prodi_id,
                     'prodi' => $mk->prodi?->nama,
                 ])->values(),

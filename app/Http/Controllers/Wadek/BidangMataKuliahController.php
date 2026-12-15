@@ -34,6 +34,7 @@ class BidangMataKuliahController extends Controller
                     'kode_mk' => $mk->kode_mk,
                     'nama_mk' => $mk->nama_mk,
                     'sks' => $mk->sks,
+                    'semester' => $mk->semester,
                     'prodi_id' => $mk->prodi_id,
                     'prodi' => $mk->prodi?->nama,
                 ])->values(),
@@ -128,7 +129,7 @@ class BidangMataKuliahController extends Controller
     {
         $query = BidangMataKuliah::with([
             'bidang:id,nama',
-            'mataKuliah:id,kode_mk,nama_mk,sks,prodi_id',
+            'mataKuliah:id,kode_mk,nama_mk,sks,semester,prodi_id',
             'mataKuliah.prodi:id,kode,singkatan,nama',
         ]);
 
@@ -156,6 +157,7 @@ class BidangMataKuliahController extends Controller
             'kode_mk' => ['nullable', 'string', 'max:20'],
             'nama_mk' => ['required_without:mata_kuliah_id', 'string', 'max:200'],
             'sks' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'semester' => ['nullable', 'integer', 'min:1', 'max:14'],
         ]);
 
         if (!empty($validated['mata_kuliah_id'])) {
@@ -169,7 +171,12 @@ class BidangMataKuliahController extends Controller
 
             $mk = MataKuliah::firstOrCreate(
                 ['prodi_id' => $prodi->id, 'nama_mk' => $namaMk],
-                ['kode_mk' => $kodeMk, 'sks' => (int) ($validated['sks'] ?? 3), 'is_active' => 1]
+                [
+                    'kode_mk' => $kodeMk,
+                    'sks' => (int) ($validated['sks'] ?? 3),
+                    'semester' => $validated['semester'] ?? null,
+                    'is_active' => 1,
+                ]
             );
             $mkId = $mk->id;
         }
@@ -193,7 +200,7 @@ class BidangMataKuliahController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Pemetaan Mata Kuliah berhasil ditambahkan.',
-            'data' => $mapping->load(['bidang:id,nama', 'mataKuliah:id,kode_mk,nama_mk,sks,prodi_id', 'mataKuliah.prodi:id,singkatan,nama']),
+            'data' => $mapping->load(['bidang:id,nama', 'mataKuliah:id,kode_mk,nama_mk,sks,semester,prodi_id', 'mataKuliah.prodi:id,singkatan,nama']),
         ], 201);
     }
 
@@ -205,23 +212,35 @@ class BidangMataKuliahController extends Controller
             'nama_mk' => ['sometimes', 'string', 'max:200'],
             'kode_mk' => ['sometimes', 'string', 'max:20'],
             'sks' => ['sometimes', 'integer', 'min:1', 'max:12'],
+            'semester' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:14'],
         ]);
 
         if (isset($validated['mata_kuliah_id'])) {
             $mapping->update(['mata_kuliah_id' => (int) $validated['mata_kuliah_id']]);
-        } elseif (isset($validated['nama_mk']) || isset($validated['kode_mk']) || isset($validated['sks'])) {
+        } elseif (
+            isset($validated['nama_mk'])
+            || isset($validated['kode_mk'])
+            || isset($validated['sks'])
+            || array_key_exists('semester', $validated)
+        ) {
             $mk = $mapping->mataKuliah;
-            $mk->update(array_filter([
+            $updates = array_filter([
                 'nama_mk' => isset($validated['nama_mk']) ? strip_tags(trim($validated['nama_mk'])) : null,
                 'kode_mk' => isset($validated['kode_mk']) ? strtoupper(strip_tags(trim($validated['kode_mk']))) : null,
                 'sks' => $validated['sks'] ?? null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v) => $v !== null);
+
+            if (array_key_exists('semester', $validated)) {
+                $updates['semester'] = $validated['semester'];
+            }
+
+            $mk->update($updates);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Pemetaan Mata Kuliah berhasil diperbarui.',
-            'data' => $mapping->fresh(['bidang:id,nama', 'mataKuliah:id,kode_mk,nama_mk,sks,prodi_id']),
+            'data' => $mapping->fresh(['bidang:id,nama', 'mataKuliah:id,kode_mk,nama_mk,sks,semester,prodi_id']),
         ]);
     }
 

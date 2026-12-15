@@ -41,7 +41,7 @@ class MahasiswaModuleTest extends TestCase
         $this->getJson('/api/ref/prodi')->assertStatus(200)->assertJsonCount(3, 'data');
         $this->getJson('/api/ref/tingkatan')->assertStatus(200)->assertJsonCount(6, 'data');
         $this->getJson('/api/ref/tahapan')->assertStatus(200)->assertJsonCount(4, 'data');
-        $this->getJson('/api/ref/bidang')->assertStatus(200)->assertJsonCount(7, 'data');
+        $this->getJson('/api/ref/bidang')->assertStatus(200)->assertJsonCount(16, 'data');
 
         $this->getJson('/api/ref/matriks?tingkatan_id=1&tahapan_id=2')
             ->assertStatus(200)
@@ -49,7 +49,7 @@ class MahasiswaModuleTest extends TestCase
             ->assertJsonPath('data.max_sks', 3)
             ->assertJsonPath('data.huruf_nilai', 'AB');
 
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         $prodiSI = Prodi::where('singkatan', 'SI')->first();
         $res = $this->getJson("/api/ref/mata-kuliah?bidang_id={$bidang->id}&prodi_id={$prodiSI->id}");
         $res->assertStatus(200);
@@ -134,11 +134,11 @@ class MahasiswaModuleTest extends TestCase
         $submitRes->assertStatus(201);
         $id = $submitRes->json('data.id');
 
-        // Verifikator SI approves & assigns Komputasi
-        $bidangKomputasi = BidangLomba::where('nama', 'Komputasi')->first();
+        // Verifikator SI approves & assigns Software Development
+        $bidangSoftware = BidangLomba::where('nama', 'Software Development')->first();
         Sanctum::actingAs($this->verifSI);
         $this->postJson("/api/verifikator/pengajuan/{$id}/terima", [
-            'bidang_id' => $bidangKomputasi->id,
+            'bidang_id' => $bidangSoftware->id,
         ])->assertStatus(200)
             ->assertJsonPath('data.status_code', 'diterima')
             ->assertJsonPath('data.snapshot_min_sks', 4)
@@ -147,22 +147,22 @@ class MahasiswaModuleTest extends TestCase
 
         // Mahasiswa tries choosing out-of-range SKS (only 2 SKS, min is 4) -> 422
         Sanctum::actingAs($this->mhsSI);
-        $mkPengembangan = MataKuliah::where('prodi_id', $this->mhsSI->prodi_id)->where('nama_mk', 'Pengembangan Aplikasi')->first();
-        $mkFrontend = MataKuliah::where('prodi_id', $this->mhsSI->prodi_id)->where('nama_mk', 'Frontend Development')->first();
+        $mkPengantarRpl = MataKuliah::where('prodi_id', $this->mhsSI->prodi_id)->where('kode_mk', 'KSU1205')->first();
+        $mkAnalisaSi = MataKuliah::where('prodi_id', $this->mhsSI->prodi_id)->where('kode_mk', 'KSI1302')->first();
 
         $this->postJson("/api/mahasiswa/pengajuan/{$id}/pilih-matkul", [
-            'mata_kuliah_ids' => [$mkPengembangan->id], // 2 SKS < min 4
+            'mata_kuliah_ids' => [$mkPengantarRpl->id], // 2 SKS < min 4
         ])->assertStatus(422)->assertJsonValidationErrors(['mata_kuliah']);
 
         // Mahasiswa tries choosing course from wrong Prodi -> 422
-        $mkTI = MataKuliah::where('prodi_id', $this->mhsTI->prodi_id)->where('nama_mk', 'Frontend Development')->first();
+        $mkTI = MataKuliah::where('prodi_id', $this->mhsTI->prodi_id)->where('kode_mk', 'KST1404')->first();
         $this->postJson("/api/mahasiswa/pengajuan/{$id}/pilih-matkul", [
-            'mata_kuliah_ids' => [$mkTI->id, $mkPengembangan->id],
+            'mata_kuliah_ids' => [$mkTI->id, $mkPengantarRpl->id],
         ])->assertStatus(422);
 
-        // Mahasiswa chooses valid 5 SKS (Frontend 3 + Pengembangan 2) -> status becomes terkonversi
+        // Mahasiswa chooses valid 5 SKS (KSU1205 2 SKS + KSI1302 3 SKS) -> status becomes terkonversi
         $this->postJson("/api/mahasiswa/pengajuan/{$id}/pilih-matkul", [
-            'mata_kuliah_ids' => [$mkFrontend->id, $mkPengembangan->id],
+            'mata_kuliah_ids' => [$mkAnalisaSi->id, $mkPengantarRpl->id],
         ])->assertStatus(200)
             ->assertJsonPath('data.status_code', 'terkonversi')
             ->assertJsonPath('data.sks', '5');

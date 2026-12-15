@@ -97,7 +97,7 @@ class GapuraAuthController extends Controller
             $user  = $result['user'];
             $token = $result['token'];
 
-            $primaryRole = is_array($user->role) ? ($user->role[0] ?? 'mahasiswa') : ($user->role ?? 'mahasiswa');
+            $primaryRole = $user->resolveActiveRole();
 
             $params = [
                 'token' => $token,

@@ -36,6 +36,17 @@ class SecurityHardeningTest extends TestCase
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
 
+    public function test_cors_allows_production_frontend_origin(): void
+    {
+        $this->withHeaders([
+            'Origin' => 'https://simpresma.fasilkomapp.id',
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'content-type',
+        ])->options('/api/auth/login')
+            ->assertNoContent()
+            ->assertHeader('Access-Control-Allow-Origin', 'https://simpresma.fasilkomapp.id');
+    }
+
     public function test_ssrf_urls_are_rejected(): void
     {
         Sanctum::actingAs($this->mhsSI);

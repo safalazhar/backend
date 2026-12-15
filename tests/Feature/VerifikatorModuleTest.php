@@ -75,7 +75,7 @@ class VerifikatorModuleTest extends TestCase
         Sanctum::actingAs($this->verifTI);
         $this->getJson('/api/verifikator/pengajuan')->assertStatus(200)->assertJsonPath('data.meta.total', 0);
         $this->getJson("/api/verifikator/pengajuan/{$pengajuanId}")->assertStatus(403);
-        $this->postJson("/api/verifikator/pengajuan/{$pengajuanId}/terima", ['bidang' => 'Komputasi'])->assertStatus(403);
+        $this->postJson("/api/verifikator/pengajuan/{$pengajuanId}/terima", ['bidang' => 'Programming'])->assertStatus(403);
         $this->postJson("/api/verifikator/pengajuan/{$pengajuanId}/tolak", ['feedback_verifikator' => 'Ditolak'])->assertStatus(403);
     }
 
@@ -88,12 +88,12 @@ class VerifikatorModuleTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['bidang_id']);
 
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         $this->postJson("/api/verifikator/pengajuan/{$pengajuanId}/terima", [
             'bidang_id' => $bidang->id,
         ])->assertStatus(200)
             ->assertJsonPath('data.status_code', 'diterima')
-            ->assertJsonPath('data.bidang', 'Komputasi')
+            ->assertJsonPath('data.bidang', 'Programming')
             ->assertJsonPath('data.snapshot_huruf_nilai', 'AB');
     }
 

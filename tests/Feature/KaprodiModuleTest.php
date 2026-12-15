@@ -73,14 +73,14 @@ class KaprodiModuleTest extends TestCase
     {
         $siId = $this->createSubmission($this->mhsSI, 'Prestasi Konversi SI');
 
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         Sanctum::actingAs($this->verifSI);
         $this->postJson("/api/verifikator/pengajuan/{$siId}/terima", [
             'bidang_id' => $bidang->id,
         ])->assertStatus(200);
 
         $mk = MataKuliah::where('prodi_id', $this->mhsSI->prodi_id)
-            ->where('nama_mk', 'Frontend Development')
+            ->where('nama_mk', 'Algoritma dan Pemrograman I')
             ->first();
         Sanctum::actingAs($this->mhsSI);
         $this->postJson("/api/mahasiswa/pengajuan/{$siId}/pilih-matkul", [

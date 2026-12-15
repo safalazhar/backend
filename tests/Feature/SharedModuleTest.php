@@ -67,7 +67,7 @@ class SharedModuleTest extends TestCase
         $this->submitPengajuan($this->mhsSI, 'Lomba SI 2');
         $this->submitPengajuan($this->mhsTI, 'Lomba TI 1');
 
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         Sanctum::actingAs($this->verifSI);
         $this->postJson("/api/verifikator/pengajuan/{$id1}/terima", ['bidang_id' => $bidang->id])->assertStatus(200);
 

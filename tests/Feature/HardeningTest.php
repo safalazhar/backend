@@ -56,8 +56,8 @@ class HardeningTest extends TestCase
     {
         Sanctum::actingAs($mahasiswa);
 
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
-        $mk = $this->getValidMkForMahasiswa($mahasiswa, 'Komputasi');
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
+        $mk = $this->getValidMkForMahasiswa($mahasiswa, 'Programming');
 
         $res = $this->postJson('/api/mahasiswa/pengajuan', [
             'no_whatsapp' => '081234567890',
@@ -136,8 +136,8 @@ class HardeningTest extends TestCase
     {
         Sanctum::actingAs($this->mhsSI);
 
-        $bidangKomputasi = BidangLomba::where('nama', 'Komputasi')->first();
-        $mkTI = BidangMataKuliah::where('bidang_id', $bidangKomputasi->id)
+        $bidangProgramming = BidangLomba::where('nama', 'Programming')->first();
+        $mkTI = BidangMataKuliah::where('bidang_id', $bidangProgramming->id)
             ->where('is_active', 1)
             ->whereHas('mataKuliah', fn ($q) => $q->where('prodi_id', $this->mhsTI->prodi_id))
             ->first()
@@ -148,7 +148,7 @@ class HardeningTest extends TestCase
         $this->postJson('/api/mahasiswa/pengajuan', [
             'no_whatsapp' => '081234567890',
             'nama_lomba' => 'Lomba Cross Prodi MK',
-            'bidang_id' => $bidangKomputasi->id,
+            'bidang_id' => $bidangProgramming->id,
             'tingkatan_id' => 1,
             'tahapan_id' => 2,
             'mata_kuliah_ids' => [$mkTI->id],
@@ -157,16 +157,15 @@ class HardeningTest extends TestCase
             'link_sosmed' => 'https://example.com/sosmed',
         ])->assertStatus(422)->assertJsonValidationErrors(['mata_kuliah_ids']);
 
-        $bidangSeni = BidangLomba::where('nama', 'Seni')->first();
-        $mkSeni = $this->getValidMkForMahasiswa($this->mhsSI, 'Seni');
+        $mkUiUx = $this->getValidMkForMahasiswa($this->mhsSI, 'UI/UX');
 
         $this->postJson('/api/mahasiswa/pengajuan', [
             'no_whatsapp' => '081234567890',
             'nama_lomba' => 'Lomba Wrong Bidang MK',
-            'bidang_id' => $bidangKomputasi->id,
+            'bidang_id' => $bidangProgramming->id,
             'tingkatan_id' => 1,
             'tahapan_id' => 2,
-            'mata_kuliah_ids' => [$mkSeni->id],
+            'mata_kuliah_ids' => [$mkUiUx->id],
             'link_sertifikat' => 'https://example.com/sertifikat.pdf',
             'link_poster' => 'https://example.com/poster.pdf',
             'link_sosmed' => 'https://example.com/sosmed',

@@ -19,9 +19,5 @@ class DatabaseSeeder extends Seeder
             MatriksKonversiSeeder::class,
             DummyUserSeeder::class,
         ]);
-
-        if (!app()->runningUnitTests()) {
-            $this->call(DemoPengajuanSeeder::class);
-        }
     }
 }

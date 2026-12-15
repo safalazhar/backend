@@ -135,4 +135,80 @@ class WadekModuleTest extends TestCase
         Sanctum::actingAs($this->verifSI);
         $this->postJson('/api/wadek/bidang', ['nama' => 'Test'])->assertStatus(403);
     }
+
+    public function test_semester_didukung_pada_ref_dan_crud_wadek_bidang_mata_kuliah(): void
+    {
+        Sanctum::actingAs($this->wadek);
+
+        $prodiSI = Prodi::where('singkatan', 'SI')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
+
+        $createRes = $this->postJson('/api/wadek/bidang-mata-kuliah', [
+            'bidang_id' => $bidang->id,
+            'prodi_id' => $prodiSI->id,
+            'kode_mk' => 'KSI1999',
+            'nama_mk' => 'Pemrograman Kompetitif Khusus',
+            'sks' => 3,
+            'semester' => 5,
+        ]);
+        $createRes->assertStatus(201)
+            ->assertJsonPath('data.mata_kuliah.semester', 5);
+
+        $mappingId = $createRes->json('data.id');
+
+        $this->putJson("/api/wadek/bidang-mata-kuliah/{$mappingId}", [
+            'semester' => 6,
+        ])->assertStatus(200)
+            ->assertJsonPath('data.mata_kuliah.semester', 6);
+
+        $this->getJson('/api/ref/bidang-mapping?prodi_id=' . $prodiSI->id)
+            ->assertStatus(200)
+            ->assertJsonFragment(['kode_mk' => 'KSI1999', 'semester' => 6]);
+
+        $this->getJson("/api/ref/mata-kuliah?bidang_id={$bidang->id}&prodi_id={$prodiSI->id}&semester=6")
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.kode_mk', 'KSI1999');
+
+        $this->getJson('/api/wadek/bidang')
+            ->assertStatus(200)
+            ->assertJsonFragment(['kode_mk' => 'KSI1999', 'semester' => 6]);
+    }
+
+    public function test_rekognisi_catalog_sync_menonaktifkan_data_lama_dan_menggantikan_dengan_katalog_baru(): void
+    {
+        $prodiSI = Prodi::where('singkatan', 'SI')->first();
+        $oldBidang = BidangLomba::create([
+            'nama' => 'Komputasi Lama',
+            'keterangan' => 'Bidang lama',
+            'is_active' => 1,
+        ]);
+        $oldMk = MataKuliah::create([
+            'prodi_id' => $prodiSI->id,
+            'kode_mk' => 'OLD1001',
+            'nama_mk' => 'Mata Kuliah Lama',
+            'sks' => 3,
+            'semester' => 4,
+            'is_active' => 1,
+        ]);
+        $oldMapping = BidangMataKuliah::create([
+            'bidang_id' => $oldBidang->id,
+            'mata_kuliah_id' => $oldMk->id,
+            'is_active' => 1,
+        ]);
+
+        \App\Support\RekognisiCatalog::syncAll(deactivateMissing: true);
+
+        $this->assertEquals(0, $oldBidang->fresh()->is_active);
+        $this->assertFalse($oldMk->fresh()->is_active);
+        $this->assertEquals(0, $oldMapping->fresh()->is_active);
+
+        $this->assertEquals(16, BidangLomba::where('is_active', 1)->count());
+        $this->assertDatabaseHas('mata_kuliah', [
+            'prodi_id' => $prodiSI->id,
+            'kode_mk' => 'KSU1104',
+            'semester' => 1,
+            'is_active' => 1,
+        ]);
+    }
 }

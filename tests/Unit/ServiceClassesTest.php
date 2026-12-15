@@ -59,7 +59,7 @@ class ServiceClassesTest extends TestCase
     public function test_pengajuan_service_submit_and_duplicate_rejection(): void
     {
         $mhs = User::where('email', 'mhs.si@fasilkom.unej.ac.id')->first();
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         $mk = BidangMataKuliah::where('bidang_id', $bidang->id)
             ->whereHas('mataKuliah', fn ($q) => $q->where('prodi_id', $mhs->prodi_id))
             ->with('mataKuliah')->first()->mataKuliah;
@@ -93,7 +93,7 @@ class ServiceClassesTest extends TestCase
     public function test_pengajuan_service_rejects_wrong_prodi_or_out_of_range_sks(): void
     {
         $mhs = User::where('email', 'mhs.si@fasilkom.unej.ac.id')->first();
-        $bidang = BidangLomba::where('nama', 'Komputasi')->first();
+        $bidang = BidangLomba::where('nama', 'Programming')->first();
         $mkTI = BidangMataKuliah::where('bidang_id', $bidang->id)
             ->whereHas('mataKuliah', fn ($q) => $q->where('prodi_id', 2))
             ->with('mataKuliah')->first()->mataKuliah;
@@ -128,17 +128,17 @@ class ServiceClassesTest extends TestCase
         ], $mhs);
 
         try {
-            $this->pengajuanService->terima($pengajuan, $verifTI, ['bidang' => 'Komputasi']);
+            $this->pengajuanService->terima($pengajuan, $verifTI, ['bidang' => 'Programming']);
             $this->fail('Verifikator TI must not approve SI submission');
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             $this->assertEquals(403, $e->getStatusCode());
         }
 
-        $diterima = $this->pengajuanService->terima($pengajuan, $verifSI, ['bidang' => 'Komputasi']);
+        $diterima = $this->pengajuanService->terima($pengajuan, $verifSI, ['bidang' => 'Programming']);
         $this->assertEquals('diterima', $diterima->status);
-        $this->assertEquals('Komputasi', $diterima->bidang->nama);
+        $this->assertEquals('Programming', $diterima->bidang->nama);
 
-        $terkonversi = $this->pengajuanService->pilihMataKuliah($diterima, $mhs, ['Frontend Development']);
+        $terkonversi = $this->pengajuanService->pilihMataKuliah($diterima, $mhs, ['Algoritma dan Pemrograman I']);
         $this->assertEquals('terkonversi', $terkonversi->status);
 
         $skUploaded = $this->pengajuanService->uploadSk($terkonversi, $tendik, [

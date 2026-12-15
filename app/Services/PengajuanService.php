@@ -682,7 +682,9 @@ class PengajuanService
         }
 
         if (!empty($data['bidang']) && trim((string) $data['bidang']) !== '-') {
-            $bidang = BidangLomba::where('nama', trim((string) $data['bidang']))->first();
+            $bidang = BidangLomba::where('nama', trim((string) $data['bidang']))
+                ->where('is_active', 1)
+                ->first();
             if (!$bidang) {
                 throw ValidationException::withMessages([
                     'bidang' => ['Bidang lomba yang dipilih tidak ditemukan.'],

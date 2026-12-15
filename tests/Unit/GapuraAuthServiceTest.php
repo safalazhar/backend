@@ -80,6 +80,8 @@ class GapuraAuthServiceTest extends TestCase
         $this->assertEquals('220210101999', $user->nim_nip);
         $this->assertEquals('Budi Mahasiswa Baru', $user->nama);
         $this->assertEquals(['mahasiswa'], $user->role);
+        $this->assertEquals('mahasiswa', $user->active_role);
+        $this->assertTrue($user->roles()->where('name', 'mahasiswa')->exists());
         $this->assertEquals(1, $user->prodi_id);
 
         $this->assertDatabaseHas('users', [
@@ -115,5 +117,7 @@ class GapuraAuthServiceTest extends TestCase
         $this->assertEquals('Dr. Dosen Lama M.Kom.', $user->nama);
         // Pastikan role wadek tidak tertimpa menjadi verifikator umum
         $this->assertEquals(['wadek'], $user->role);
+        $this->assertEquals('wadek', $user->active_role);
+        $this->assertTrue($user->roles()->where('name', 'wadek')->exists());
     }
 }

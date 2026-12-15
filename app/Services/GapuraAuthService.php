@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Prodi;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -149,13 +151,30 @@ class GapuraAuthService
             if (!empty($personalId) && empty($user->personal_id)) {
                 $user->personal_id = $personalId;
             }
+            if (!empty($identifier) && empty($user->nim_nip)) {
+                $user->nim_nip = $identifier;
+            }
             if (!empty($name) && $user->nama !== $name) {
                 $user->nama = $name;
+            }
+            if (!empty($gapuraUser['email'])) {
+                $normalizedEmail = strtolower(trim((string) $gapuraUser['email']));
+                $emailTaken = User::where('email', $normalizedEmail)
+                    ->where('id', '!=', $user->id)
+                    ->exists();
+                if (!$emailTaken && $user->email !== $normalizedEmail) {
+                    $user->email = $normalizedEmail;
+                }
             }
             if ($prodiId && empty($user->prodi_id)) {
                 $user->prodi_id = $prodiId;
             }
+            if (empty($user->active_role)) {
+                $user->active_role = $user->resolveActiveRole();
+            }
             $user->save();
+
+            $this->syncPivotRoles($user, $user->getRoleList());
 
             return $user;
         }
@@ -167,15 +186,40 @@ class GapuraAuthService
             default => ['mahasiswa'],
         };
 
-        return User::create([
-            'personal_id' => $personalId,
-            'nim_nip'     => $identifier,
-            'nama'        => $name,
-            'email'       => $email,
-            'password'    => Hash::make(Str::random(32)), // Password random karena auth via Gapura
-            'role'        => $initialRole,
-            'prodi_id'    => $prodiId,
-        ]);
+        return DB::transaction(function () use ($personalId, $identifier, $name, $email, $initialRole, $prodiId) {
+            $createdUser = User::create([
+                'personal_id' => $personalId,
+                'nim_nip'     => $identifier,
+                'nama'        => $name,
+                'email'       => $email ? strtolower(trim($email)) : null,
+                'password'    => Hash::make(Str::random(32)), // Password random karena auth via Gapura
+                'role'        => $initialRole,
+                'active_role' => $initialRole[0],
+                'prodi_id'    => $prodiId,
+            ]);
+
+            $this->syncPivotRoles($createdUser, $initialRole);
+
+            return $createdUser;
+        });
+    }
+
+    /**
+     * Menyelaraskan relasi pivot user_roles tanpa menimpa role JSON yang sudah ada.
+     */
+    protected function syncPivotRoles(User $user, array $roleNames): void
+    {
+        if (empty($roleNames)) {
+            return;
+        }
+
+        $roleIds = Role::whereIn('name', array_map(fn ($r) => strtolower(trim((string) $r)), $roleNames))
+            ->pluck('id')
+            ->all();
+
+        if (!empty($roleIds)) {
+            $user->roles()->syncWithoutDetaching($roleIds);
+        }
     }
 
     /**

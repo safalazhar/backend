@@ -132,4 +132,37 @@ class AuthAndMockAccessTest extends TestCase
         $res->assertStatus(422)
             ->assertJsonValidationErrors(['nim_nip', 'email']);
     }
+
+    public function test_remove_demo_pengajuan_migration_preserves_real_submissions_and_mock_access(): void
+    {
+        $this->seed(DemoPengajuanSeeder::class);
+        $this->assertEquals(13, Pengajuan::count());
+
+        $mahasiswa = User::where('email', 'mahasiswa@fasilkom.unej.ac.id')->firstOrFail();
+        $realPengajuan = Pengajuan::create([
+            'user_id' => $mahasiswa->id,
+            'prodi_id' => $mahasiswa->prodi_id,
+            'jenis' => 'Individu',
+            'no_whatsapp' => '081234567890',
+            'nama_lomba' => 'Lomba Asli Mahasiswa',
+            'tingkatan_id' => 1,
+            'tahapan_id' => 1,
+            'link_sertifikat' => 'https://example.com/sertifikat-asli.pdf',
+            'status' => 'pending',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_15_000002_remove_demo_pengajuan_mahasiswa.php');
+        $migration->up();
+
+        $this->assertEquals(1, Pengajuan::count());
+        $this->assertDatabaseHas('pengajuan', ['id' => $realPengajuan->id, 'nama_lomba' => 'Lomba Asli Mahasiswa']);
+
+        $this->getJson('/api/auth/mock-accounts')
+            ->assertStatus(200)
+            ->assertJsonFragment(['email' => 'mahasiswa@fasilkom.unej.ac.id']);
+
+        $this->postJson('/api/auth/mock-login', ['email' => 'mahasiswa@fasilkom.unej.ac.id'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.redirect_path', '/mahasiswa/dashboard');
+    }
 }
